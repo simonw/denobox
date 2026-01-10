@@ -14,6 +14,10 @@ async function handleRequest(request) {
                 // Use indirect eval to execute in global scope
                 const evalFunc = eval;
                 let result = evalFunc(code);
+                // If result is a function, invoke it (allows passing async () => {...})
+                if (typeof result === "function") {
+                    result = result();
+                }
                 // Handle promises
                 if (result instanceof Promise) {
                     result = await result;

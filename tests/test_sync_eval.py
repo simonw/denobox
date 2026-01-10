@@ -91,3 +91,15 @@ class TestDenoBoxSync:
         with DenoBox() as box:
             result = box.eval("(async () => { return 'async result'; })()")
             assert result == "async result"
+
+    def test_function_auto_invoke(self):
+        """Test that functions are automatically invoked."""
+        with DenoBox() as box:
+            result = box.eval("() => 42")
+            assert result == 42
+
+    def test_async_function_auto_invoke(self):
+        """Test that async functions are automatically invoked."""
+        with DenoBox() as box:
+            result = box.eval("async () => { return 4 + 5; }")
+            assert result == 9
