@@ -21,6 +21,9 @@ dev = [
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools.package-data]
+denobox = ["*.js"]
+
 [project.urls]
 Homepage = "https://github.com/simonw/denobox"
 Changelog = "https://github.com/simonw/denobox/releases"
