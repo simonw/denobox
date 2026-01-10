@@ -92,6 +92,18 @@ class TestAsyncDenoBox:
             result = await box.eval("(async () => { return 'async result'; })()")
             assert result == "async result"
 
+    async def test_function_auto_invoke(self):
+        """Test that functions are automatically invoked."""
+        async with AsyncDenoBox() as box:
+            result = await box.eval("() => 42")
+            assert result == 42
+
+    async def test_async_function_auto_invoke(self):
+        """Test that async functions are automatically invoked."""
+        async with AsyncDenoBox() as box:
+            result = await box.eval("async () => { return 4 + 5; }")
+            assert result == 9
+
     async def test_concurrent_evals(self):
         """Test concurrent evaluations using asyncio.gather."""
         import asyncio
