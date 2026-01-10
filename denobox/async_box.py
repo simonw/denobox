@@ -1,4 +1,4 @@
-"""Asynchronous DenoBox implementation."""
+"""Asynchronous Denobox implementation."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
-from .sync_box import DenoBoxError
+from .sync_box import DenoboxError
 
 if TYPE_CHECKING:
     from typing import Self
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class AsyncWasmModule:
     """Async wrapper for a loaded WebAssembly module."""
 
-    def __init__(self, box: AsyncDenoBox, module_id: str, exports: dict[str, str]):
+    def __init__(self, box: AsyncDenobox, module_id: str, exports: dict[str, str]):
         self._box = box
         self._module_id = module_id
         self._exports = exports
@@ -44,10 +44,10 @@ class AsyncWasmModule:
             The result of the function call.
 
         Raises:
-            DenoBoxError: If the function call fails or module is unloaded.
+            DenoboxError: If the function call fails or module is unloaded.
         """
         if self._unloaded:
-            raise DenoBoxError("WASM module has been unloaded")
+            raise DenoboxError("WASM module has been unloaded")
 
         response = await self._box._send_request(
             {
@@ -59,7 +59,7 @@ class AsyncWasmModule:
         )
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         return response.get("result")
 
@@ -76,16 +76,16 @@ class AsyncWasmModule:
         )
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         self._unloaded = True
 
 
-class AsyncDenoBox:
+class AsyncDenobox:
     """Asynchronous wrapper for executing JavaScript in a Deno sandbox.
 
     Usage:
-        async with AsyncDenoBox() as box:
+        async with AsyncDenobox() as box:
             result = await box.eval("1 + 1")
             print(result)  # 2
     """
@@ -101,7 +101,7 @@ class AsyncDenoBox:
     async def start(self) -> None:
         """Start the Deno subprocess."""
         if self._process is not None:
-            raise DenoBoxError("AsyncDenoBox already started")
+            raise DenoboxError("AsyncDenobox already started")
 
         # Run Deno with no permissions - fully sandboxed
         # The worker communicates via stdin/stdout only
@@ -154,7 +154,7 @@ class AsyncDenoBox:
         # Cancel pending requests
         for future in self._pending_requests.values():
             if not future.done():
-                future.set_exception(DenoBoxError("DenoBox stopped"))
+                future.set_exception(DenoboxError("Denobox stopped"))
         self._pending_requests.clear()
 
         try:
@@ -172,7 +172,7 @@ class AsyncDenoBox:
 
         self._process = None
 
-    async def __aenter__(self) -> "AsyncDenoBox":
+    async def __aenter__(self) -> "AsyncDenobox":
         await self.start()
         return self
 
@@ -182,7 +182,7 @@ class AsyncDenoBox:
     async def _send_request_raw(self, request: dict) -> None:
         """Send a request without waiting for response."""
         if self._process is None or self._process.stdin is None:
-            raise DenoBoxError("AsyncDenoBox not started")
+            raise DenoboxError("AsyncDenobox not started")
 
         request_line = json.dumps(request) + "\n"
         self._process.stdin.write(request_line.encode())
@@ -191,7 +191,7 @@ class AsyncDenoBox:
     async def _send_request(self, request: dict) -> dict:
         """Send a request to the Deno worker and get response."""
         if self._process is None:
-            raise DenoBoxError("AsyncDenoBox not started")
+            raise DenoboxError("AsyncDenobox not started")
 
         async with self._lock:
             self._request_id += 1
@@ -222,12 +222,12 @@ class AsyncDenoBox:
             The result of the evaluation, converted from JSON.
 
         Raises:
-            DenoBoxError: If the JavaScript code raises an error.
+            DenoboxError: If the JavaScript code raises an error.
         """
         response = await self._send_request({"type": "eval", "code": code})
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         return response.get("result")
 
@@ -244,12 +244,12 @@ class AsyncDenoBox:
             An AsyncWasmModule wrapper for calling exported functions.
 
         Raises:
-            DenoBoxError: If loading the module fails.
+            DenoboxError: If loading the module fails.
             FileNotFoundError: If the path doesn't exist.
         """
         if wasm_bytes is None:
             if path is None:
-                raise DenoBoxError("Either 'path' or 'wasm_bytes' must be provided")
+                raise DenoboxError("Either 'path' or 'wasm_bytes' must be provided")
             # Read the file in Python - Deno has no file system access
             wasm_bytes = Path(path).read_bytes()
 
@@ -259,7 +259,7 @@ class AsyncDenoBox:
         response = await self._send_request({"type": "load_wasm", "bytes": bytes_b64})
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         result = response.get("result", {})
         return AsyncWasmModule(

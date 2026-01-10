@@ -1,4 +1,4 @@
-# denobox
+# Denobox
 
 [![PyPI](https://img.shields.io/pypi/v/denobox.svg)](https://pypi.org/project/denobox/)
 [![Tests](https://github.com/simonw/denobox/actions/workflows/test.yml/badge.svg)](https://github.com/simonw/denobox/actions/workflows/test.yml)
@@ -57,9 +57,9 @@ uv add denobox
 #### Synchronous API
 
 ```python
-from denobox import DenoBox
+from denobox import Denobox
 
-with DenoBox() as box:
+with Denobox() as box:
     # Simple expressions
     result = box.eval("1 + 1")
     print(result)  # 2
@@ -98,10 +98,10 @@ with DenoBox() as box:
 
 ```python
 import asyncio
-from denobox import AsyncDenoBox
+from denobox import AsyncDenobox
 
 async def main():
-    async with AsyncDenoBox() as box:
+    async with AsyncDenobox() as box:
         result = await box.eval("1 + 1")
         print(result)  # 2
 
@@ -121,9 +121,9 @@ asyncio.run(main())
 #### Synchronous API
 
 ```python
-from denobox import DenoBox
+from denobox import Denobox
 
-with DenoBox() as box:
+with Denobox() as box:
     # Load a WASM module from a file (Python reads and sends to Deno)
     module = box.load_wasm("path/to/module.wasm")
 
@@ -149,10 +149,10 @@ with DenoBox() as box:
 
 ```python
 import asyncio
-from denobox import AsyncDenoBox
+from denobox import AsyncDenobox
 
 async def main():
-    async with AsyncDenoBox() as box:
+    async with AsyncDenobox() as box:
         module = await box.load_wasm("path/to/module.wasm")
 
         # Concurrent calls
@@ -171,17 +171,17 @@ asyncio.run(main())
 ### Error Handling
 
 ```python
-from denobox import DenoBox, DenoBoxError
+from denobox import Denobox, DenoboxError
 
-with DenoBox() as box:
+with Denobox() as box:
     try:
         box.eval("throw new Error('Something went wrong')")
-    except DenoBoxError as e:
+    except DenoboxError as e:
         print(f"JavaScript error: {e}")
 
     try:
         box.eval("invalid javascript {{{")
-    except DenoBoxError as e:
+    except DenoboxError as e:
         print(f"Syntax error: {e}")
 ```
 
@@ -218,8 +218,8 @@ Note: WASM modules are sent as base64-encoded bytes. Python reads the file and e
 
 ### Components
 
-1. **DenoBox** - Synchronous wrapper using subprocess.Popen with thread-safe locking
-2. **AsyncDenoBox** - Asynchronous wrapper using asyncio.create_subprocess_exec with a background reader task
+1. **Denobox** - Synchronous wrapper using subprocess.Popen with thread-safe locking
+2. **AsyncDenobox** - Asynchronous wrapper using asyncio.create_subprocess_exec with a background reader task
 3. **WasmModule / AsyncWasmModule** - Wrappers for loaded WebAssembly modules
 4. **worker.js** - Deno script that handles the NDJSON protocol
 

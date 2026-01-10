@@ -1,4 +1,4 @@
-"""Synchronous DenoBox implementation."""
+"""Synchronous Denobox implementation."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from typing import Self
 
 
-class DenoBoxError(Exception):
+class DenoboxError(Exception):
     """Error raised when JavaScript execution fails."""
 
     pass
@@ -22,7 +22,7 @@ class DenoBoxError(Exception):
 class WasmModule:
     """Wrapper for a loaded WebAssembly module."""
 
-    def __init__(self, box: DenoBox, module_id: str, exports: dict[str, str]):
+    def __init__(self, box: Denobox, module_id: str, exports: dict[str, str]):
         self._box = box
         self._module_id = module_id
         self._exports = exports
@@ -49,10 +49,10 @@ class WasmModule:
             The result of the function call.
 
         Raises:
-            DenoBoxError: If the function call fails or module is unloaded.
+            DenoboxError: If the function call fails or module is unloaded.
         """
         if self._unloaded:
-            raise DenoBoxError("WASM module has been unloaded")
+            raise DenoboxError("WASM module has been unloaded")
 
         response = self._box._send_request(
             {
@@ -64,7 +64,7 @@ class WasmModule:
         )
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         return response.get("result")
 
@@ -81,16 +81,16 @@ class WasmModule:
         )
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         self._unloaded = True
 
 
-class DenoBox:
+class Denobox:
     """Synchronous wrapper for executing JavaScript in a Deno sandbox.
 
     Usage:
-        with DenoBox() as box:
+        with Denobox() as box:
             result = box.eval("1 + 1")
             print(result)  # 2
     """
@@ -104,7 +104,7 @@ class DenoBox:
     def start(self) -> None:
         """Start the Deno subprocess."""
         if self._process is not None:
-            raise DenoBoxError("DenoBox already started")
+            raise DenoboxError("Denobox already started")
 
         # Run Deno with no permissions - fully sandboxed
         # The worker communicates via stdin/stdout only
@@ -137,7 +137,7 @@ class DenoBox:
 
         self._process = None
 
-    def __enter__(self) -> "DenoBox":
+    def __enter__(self) -> "Denobox":
         self.start()
         return self
 
@@ -147,7 +147,7 @@ class DenoBox:
     def _send_request(self, request: dict) -> dict:
         """Send a request to the Deno worker and get response."""
         if self._process is None:
-            raise DenoBoxError("DenoBox not started")
+            raise DenoboxError("Denobox not started")
 
         with self._lock:
             self._request_id += 1
@@ -162,7 +162,7 @@ class DenoBox:
             response_line = self._process.stdout.readline()
             if not response_line:
                 stderr = self._process.stderr.read()
-                raise DenoBoxError(f"Deno process terminated unexpectedly: {stderr}")
+                raise DenoboxError(f"Deno process terminated unexpectedly: {stderr}")
 
             return json.loads(response_line)
 
@@ -176,12 +176,12 @@ class DenoBox:
             The result of the evaluation, converted from JSON.
 
         Raises:
-            DenoBoxError: If the JavaScript code raises an error.
+            DenoboxError: If the JavaScript code raises an error.
         """
         response = self._send_request({"type": "eval", "code": code})
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         return response.get("result")
 
@@ -198,12 +198,12 @@ class DenoBox:
             A WasmModule wrapper for calling exported functions.
 
         Raises:
-            DenoBoxError: If loading the module fails.
+            DenoboxError: If loading the module fails.
             FileNotFoundError: If the path doesn't exist.
         """
         if wasm_bytes is None:
             if path is None:
-                raise DenoBoxError("Either 'path' or 'wasm_bytes' must be provided")
+                raise DenoboxError("Either 'path' or 'wasm_bytes' must be provided")
             # Read the file in Python - Deno has no file system access
             wasm_bytes = Path(path).read_bytes()
 
@@ -213,7 +213,7 @@ class DenoBox:
         response = self._send_request({"type": "load_wasm", "bytes": bytes_b64})
 
         if "error" in response:
-            raise DenoBoxError(response["error"])
+            raise DenoboxError(response["error"])
 
         result = response.get("result", {})
         return WasmModule(
