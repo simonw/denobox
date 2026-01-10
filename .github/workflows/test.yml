@@ -24,4 +24,5 @@ jobs:
         pip install . --group dev
     - name: Run tests
       run: |
-        if [ -d tests ]; then python -m pytest; else echo "Tests directory not found"; fi
+        chmod +x $(uv run python -c "import deno; print(deno.DENO_PATH)")
+        python -m pytest
