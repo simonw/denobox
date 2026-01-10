@@ -229,7 +229,6 @@ Note: WASM modules are sent as base64-encoded bytes. Python reads the file and e
 # Clone and setup
 git clone <repo>
 cd denobox
-uv sync --all-extras
 
 # Run tests
 uv run pytest
