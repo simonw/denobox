@@ -26,6 +26,7 @@ jobs:
         pip install . --group dev
     - name: Run tests
       run: |
+        chmod +x $(python -c "import deno; print(deno.find_deno_bin())")
         python -m pytest
   build:
     runs-on: ubuntu-latest
