@@ -1,6 +1,29 @@
 [project]
-name = "placeholder"
+name = "denobox"
 version = "0.1"
+description = "Run JavaScript code and WASM in a Deno sandbox"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{name = "Simon Willison"}]
+license = "Apache-2.0"
+classifiers = []
+dependencies = [
 
-[project.optional-dependencies]
-test = ["pytest"]
+]
+
+[dependency-groups]
+dev = [
+    "pytest"
+]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+
+[project.urls]
+Homepage = "https://github.com/simonw/denobox"
+Changelog = "https://github.com/simonw/denobox/releases"
+Issues = "https://github.com/simonw/denobox/issues"
+CI = "https://github.com/simonw/denobox/actions"
+
