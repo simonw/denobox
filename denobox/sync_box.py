@@ -2,15 +2,32 @@
 
 from __future__ import annotations
 
+import atexit
 import base64
 import json
 import subprocess
 import threading
+import weakref
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from typing import Self
+
+# Track all running instances for cleanup on interpreter exit
+_running_instances: weakref.WeakSet[Denobox] = weakref.WeakSet()
+
+
+def _cleanup_all_instances() -> None:
+    """Clean up all running Denobox instances on interpreter exit."""
+    for instance in list(_running_instances):
+        try:
+            instance.stop()
+        except Exception:
+            pass
+
+
+atexit.register(_cleanup_all_instances)
 
 
 class DenoboxError(Exception):
@@ -89,10 +106,16 @@ class WasmModule:
 class Denobox:
     """Synchronous wrapper for executing JavaScript in a Deno sandbox.
 
-    Usage:
+    Usage (context manager - recommended for scripts):
         with Denobox() as box:
             result = box.eval("1 + 1")
             print(result)  # 2
+
+    Usage (REPL-friendly - auto-starts on first eval):
+        box = Denobox()
+        box.eval("1 + 1")  # Automatically starts the subprocess
+        box.eval("2 + 2")
+        box.close()  # Or just exit the interpreter - cleanup is automatic
     """
 
     def __init__(self):
@@ -101,8 +124,16 @@ class Denobox:
         self._lock = threading.Lock()
         self._worker_path = Path(__file__).parent / "worker.js"
 
+    def _ensure_started(self) -> None:
+        """Start the subprocess if not already running."""
+        if self._process is None:
+            self.start()
+
     def start(self) -> None:
-        """Start the Deno subprocess."""
+        """Start the Deno subprocess.
+
+        Note: This is called automatically on first eval() if not already started.
+        """
         if self._process is not None:
             raise DenoboxError("Denobox already started")
 
@@ -116,11 +147,14 @@ class Denobox:
             text=True,
             bufsize=1,  # Line buffered
         )
+        _running_instances.add(self)
 
     def stop(self) -> None:
         """Stop the Deno subprocess."""
         if self._process is None:
             return
+
+        _running_instances.discard(self)
 
         try:
             # Send shutdown command
@@ -136,6 +170,17 @@ class Denobox:
             self._process.wait()
 
         self._process = None
+
+    def close(self) -> None:
+        """Stop the Deno subprocess. Alias for stop()."""
+        self.stop()
+
+    def __del__(self) -> None:
+        """Clean up the subprocess when garbage collected."""
+        try:
+            self.stop()
+        except Exception:
+            pass
 
     def __enter__(self) -> "Denobox":
         self.start()
@@ -178,6 +223,7 @@ class Denobox:
         Raises:
             DenoboxError: If the JavaScript code raises an error.
         """
+        self._ensure_started()
         response = self._send_request({"type": "eval", "code": code})
 
         if "error" in response:
@@ -201,6 +247,7 @@ class Denobox:
             DenoboxError: If loading the module fails.
             FileNotFoundError: If the path doesn't exist.
         """
+        self._ensure_started()
         if wasm_bytes is None:
             if path is None:
                 raise DenoboxError("Either 'path' or 'wasm_bytes' must be provided")

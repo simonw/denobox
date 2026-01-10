@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import atexit
 import asyncio
 import base64
 import json
+import weakref
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
@@ -12,6 +14,26 @@ from .sync_box import DenoboxError
 
 if TYPE_CHECKING:
     from typing import Self
+
+# Track all running async instances for cleanup on interpreter exit
+_running_async_instances: weakref.WeakSet[AsyncDenobox] = weakref.WeakSet()
+
+
+def _cleanup_all_async_instances() -> None:
+    """Clean up all running AsyncDenobox instances on interpreter exit.
+
+    Note: This is a synchronous fallback for interpreter exit. It forcefully
+    terminates processes since we can't await in atexit handlers.
+    """
+    for instance in list(_running_async_instances):
+        try:
+            if instance._process is not None:
+                instance._process.terminate()
+        except Exception:
+            pass
+
+
+atexit.register(_cleanup_all_async_instances)
 
 
 class AsyncWasmModule:
@@ -84,10 +106,16 @@ class AsyncWasmModule:
 class AsyncDenobox:
     """Asynchronous wrapper for executing JavaScript in a Deno sandbox.
 
-    Usage:
+    Usage (context manager - recommended for scripts):
         async with AsyncDenobox() as box:
             result = await box.eval("1 + 1")
             print(result)  # 2
+
+    Usage (REPL-friendly - auto-starts on first eval):
+        box = AsyncDenobox()
+        await box.eval("1 + 1")  # Automatically starts the subprocess
+        await box.eval("2 + 2")
+        await box.close()  # Or just exit the interpreter - cleanup is automatic
     """
 
     def __init__(self):
@@ -98,8 +126,16 @@ class AsyncDenobox:
         self._reader_task: asyncio.Task | None = None
         self._worker_path = Path(__file__).parent / "worker.js"
 
+    async def _ensure_started(self) -> None:
+        """Start the subprocess if not already running."""
+        if self._process is None:
+            await self.start()
+
     async def start(self) -> None:
-        """Start the Deno subprocess."""
+        """Start the Deno subprocess.
+
+        Note: This is called automatically on first eval() if not already started.
+        """
         if self._process is not None:
             raise DenoboxError("AsyncDenobox already started")
 
@@ -113,6 +149,7 @@ class AsyncDenobox:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
+        _running_async_instances.add(self)
 
         # Start background reader task
         self._reader_task = asyncio.create_task(self._read_responses())
@@ -141,6 +178,8 @@ class AsyncDenobox:
         """Stop the Deno subprocess."""
         if self._process is None:
             return
+
+        _running_async_instances.discard(self)
 
         # Cancel reader task
         if self._reader_task:
@@ -171,6 +210,22 @@ class AsyncDenobox:
             await self._process.wait()
 
         self._process = None
+
+    async def close(self) -> None:
+        """Stop the Deno subprocess. Alias for stop()."""
+        await self.stop()
+
+    def __del__(self) -> None:
+        """Clean up the subprocess when garbage collected.
+
+        Note: This is a synchronous fallback. For proper cleanup, use
+        'await box.close()' or 'async with AsyncDenobox()'.
+        """
+        try:
+            if self._process is not None:
+                self._process.terminate()
+        except Exception:
+            pass
 
     async def __aenter__(self) -> "AsyncDenobox":
         await self.start()
@@ -224,6 +279,7 @@ class AsyncDenobox:
         Raises:
             DenoboxError: If the JavaScript code raises an error.
         """
+        await self._ensure_started()
         response = await self._send_request({"type": "eval", "code": code})
 
         if "error" in response:
@@ -247,6 +303,7 @@ class AsyncDenobox:
             DenoboxError: If loading the module fails.
             FileNotFoundError: If the path doesn't exist.
         """
+        await self._ensure_started()
         if wasm_bytes is None:
             if path is None:
                 raise DenoboxError("Either 'path' or 'wasm_bytes' must be provided")
