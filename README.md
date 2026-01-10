@@ -88,6 +88,10 @@ with DenoBox() as box:
     # Async functions work too
     result = box.eval("(async () => { return 'async result'; })()")
     print(result)  # "async result"
+
+    # If you return only the function it will be automatically invoked
+    result = box.eval("async () => { return 'async result'; }")
+    print(result)  # "async result"
 ```
 
 #### Asynchronous API
