@@ -9,6 +9,8 @@ import threading
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
+from deno import find_deno_bin
+
 if TYPE_CHECKING:
     from typing import Self
 
@@ -109,7 +111,7 @@ class Denobox:
         # Run Deno with no permissions - fully sandboxed
         # The worker communicates via stdin/stdout only
         self._process = subprocess.Popen(
-            ["deno", "run", str(self._worker_path)],
+            [find_deno_bin(), "run", str(self._worker_path)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
+from deno import find_deno_bin
+
 from .sync_box import DenoboxError
 
 if TYPE_CHECKING:
@@ -106,7 +108,7 @@ class AsyncDenobox:
         # Run Deno with no permissions - fully sandboxed
         # The worker communicates via stdin/stdout only
         self._process = await asyncio.create_subprocess_exec(
-            "deno",
+            find_deno_bin(),
             "run",
             str(self._worker_path),
             stdin=asyncio.subprocess.PIPE,
